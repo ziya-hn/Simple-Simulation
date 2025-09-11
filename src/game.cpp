@@ -52,6 +52,13 @@ static Vec2 topof(T obj) {
     };
 }
 
+template <class T>
+static Vec2 centerof(T obj) {
+    return {
+        obj.pos.x + obj.width/2, obj.pos.y + obj.height/2
+    };
+}
+
 #pragma endregion GET_SIDE_XY
 
 
@@ -85,10 +92,20 @@ struct Object {
 
         foreach (Affected& c  : circles)
         {
-            if (topof(c).y < bottomof(o).y  &&  bottomof(c).y > topof(o).y) {
+            if (
+                    bottomof(c).y >= topof(o).y
+                    && topof(c).y <= bottomof(o).y
+                    &&  !(rightof(c).x <= leftof(o).x)
+                    && !(leftof(c).x >= rightof(o).x)
+               )
+            {
                 c.vel.y = 0;
                 c.pos.y = topof(o).y - c.radius;
-                c.vel.y -= 1'000;
+
+                if (c.energy > 0.f) {
+                    c.vel.y -= c.energy;
+                    c.energy -= 200.f;
+                }
 
                 Call_Once (log "collision: obj[up] & circle[bottom]");
 
@@ -141,12 +158,14 @@ struct Circle {
     Vec2 vel;
     f32 angle;
 
+    f32 energy;
+
     Circle (Color clr, f32 r=40, Vec2 xy={win_w/2,win_h/2},
         f32 m=1, Vec2 v={0,0}, f32 ang=0)
         : color(clr), radius(r),  width(radius), height(radius),
-        pos(xy), mass(m), vel(v), angle(ang)
+        pos(xy), mass(m), vel(v), angle(ang), energy(1000)
     {
-        circles.emplace_back(*this);
+        circles.push_back(*this);
     }
 
     void start(void) {
@@ -249,7 +268,7 @@ void UPDATE(void)
     if (IsKeyPressed(k_c)) {
         circles.clear();
     }
-    if (IsKeyPressed(k_s)) {
+    if (hasKeyPressing(k_s, 1/60, 1/60)) {
         foreach (auto& obj  : objects) {
             obj.pos = {(f32)GetMouseX(), (f32)GetMouseY()};
         }
